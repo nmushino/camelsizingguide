@@ -1,0 +1,1 @@
+date,pattern,run,runtime,camel_version,java_version,cluster_node_type,cpu_limit_cores,memory_limit_mib,message_kb,stub_delay_ms,duration_min,throughput_per_sec,p95_ms,p99_ms,errors,cpu_avg_millicores,heap_after_gc_mib,container_memory_peak_mib,log_mb_per_hour,image_size_mb,result,notes
