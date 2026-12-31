@@ -91,10 +91,8 @@
 
 <section id="derive" role="tabpanel" hidden>
   <div class="alert alert-info"><span class="pficon pficon-info"></span><span lang="ja">
-    以下の式はガイドの目安を本アプリが解釈したもので、Red Hat が公開している式ではありません。
-    実測値を入力し、結果は負荷をかけて検証してください。</span><span lang="en">
-    These formulas are this application's interpretation of the guide's rules of thumb, not formulas published by Red Hat.
-    Enter measured values and verify the result under load.</span></div>
+    以下の式はガイドの目安を解釈したものです。実サイジングには負荷をかけて検証してください。</span><span lang="en">
+    These formulas are an interpretation of the guide's rules of thumb. For real sizing, verify the results under load.</span></div>
   <div class="well"><p><b><span lang="ja">このタブでは、負荷試験で<u>測った値</u>を入力すると、Kubernetes に<u>設定する値</u>が出ます。</span><span lang="en">Enter the values you <u>measured</u> in a load test and get the values to <u>configure</u> in Kubernetes.</span></b></p><p><span lang="ja">測定値（入力） → 算出 → 設定値（出力）。測り方は「3. 測定する」タブも参照してください。</span><span lang="en">Measured values (input) → calculate → settings (output). See the "3. Measure" tab for how to run the test.</span></p><p><span lang="ja">サンプルで試す（架空の測定値です。推奨値ではありません）:</span><span lang="en">Try a sample (fictional measurements, not recommendations):</span></p><div><button type="button" class="btn btn-default" data-sample="api"><span lang="ja">API 中継（小さなメッセージ）</span><span lang="en">API proxy (small messages)</span></button> <button type="button" class="btn btn-default" data-sample="kafka"><span lang="ja">Kafka 連携</span><span lang="en">Kafka pipeline</span></button> <button type="button" class="btn btn-default" data-sample="file"><span lang="ja">大きなファイル処理</span><span lang="en">Large file processing</span></button></div></div>
   <form id="sizingForm" class="form-horizontal" novalidate>
 <h4><span lang="ja">① 測定値: メモリ</span><span lang="en">1. Measured: memory</span></h4>
