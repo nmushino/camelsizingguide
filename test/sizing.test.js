@@ -65,3 +65,10 @@ test('YAML carries the calculated values', () => {
   assert.match(yaml, /memory: "1536Mi"/);
   assert.match(yaml, /MaxRAMPercentage=67\.0/);
 });
+
+test('pod count rounds measured throughput up and is optional', () => {
+  assert.strictEqual(run({ podRate: 3000, peakRate: 10000 }).result.replicas, 4);
+  assert.strictEqual(run({ podRate: 3000, peakRate: 9000 }).result.replicas, 3);
+  assert.strictEqual(run({}).result.replicas, undefined);
+  assert.ok(run({ podRate: 3000 }).errors.peakRate);
+});

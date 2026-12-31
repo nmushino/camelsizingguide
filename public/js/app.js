@@ -97,6 +97,13 @@
         { ja: '必要ヒープ ' + r.xmx + ' MiB（GC 後ピーク ' + v.heapAfterGc + ' ÷ 0.70 を切り上げ）÷ limits.memory ' + r.memoryLimit,
           en: 'Required heap ' + r.xmx + ' MiB (after-GC peak ' + v.heapAfterGc + ' / 0.70, rounded up) / limits.memory ' + r.memoryLimit }]
     ];
+    if (r.replicas) {
+      rows.push(['replicas', String(r.replicas),
+        { ja: '必要な Pod 数。メモリ内の集約など、水平スケールできない構成には使えません。',
+          en: 'Number of pods needed. Not valid for designs that cannot scale out, such as in-memory aggregation.' },
+        { ja: '想定ピーク ' + v.peakRate + ' 件/分 ÷ 1 Pod の実測 ' + v.podRate + ' 件/分 を切り上げ',
+          en: 'Expected peak ' + v.peakRate + '/min / measured ' + v.podRate + '/min per pod, rounded up' }]);
+    }
     $('#explain').replaceChildren(...rows.map(([name, value, meaning, how]) => {
       const row = el('tr');
       const head = el('td');
@@ -136,12 +143,14 @@
     event.preventDefault();
     calculated = true;
     calculate();
+    // The result is below the fold, so bring it into view.
+    if (!$('#result').hidden) $('#result').scrollIntoView();
   });
   // Fictional measurements that show how the calculation behaves. Not recommendations.
   const SAMPLES = {
-    api: { heapAfterGc: 150, nonHeap: 130, memPeak: 400, memSteady: 320, cpuSteady: 200, cpuPeak: 700 },
-    kafka: { heapAfterGc: 700, nonHeap: 200, memPeak: 1200, memSteady: 900, cpuSteady: 500, cpuPeak: 1200 },
-    file: { heapAfterGc: 1500, nonHeap: 250, memPeak: 2400, memSteady: 1600, cpuSteady: 600, cpuPeak: 1800 }
+    api: { heapAfterGc: 150, nonHeap: 130, memPeak: 400, memSteady: 320, cpuSteady: 200, cpuPeak: 700, podRate: 6000, peakRate: 20000 },
+    kafka: { heapAfterGc: 700, nonHeap: 200, memPeak: 1200, memSteady: 900, cpuSteady: 500, cpuPeak: 1200, podRate: 3000, peakRate: 10000 },
+    file: { heapAfterGc: 1500, nonHeap: 250, memPeak: 2400, memSteady: 1600, cpuSteady: 600, cpuPeak: 1800, podRate: 20, peakRate: 50 }
   };
   document.querySelectorAll('[data-sample]').forEach((button) => button.addEventListener('click', () => {
     const sample = { ...SAMPLES[button.dataset.sample], headroom: 1.5, soakStart: '', soakEnd: '' };

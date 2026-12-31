@@ -16,7 +16,7 @@
   };
 
   const REQUIRED = ['heapAfterGc', 'nonHeap', 'memPeak', 'memSteady', 'cpuSteady', 'cpuPeak', 'headroom'];
-  const OPTIONAL = ['soakStart', 'soakEnd'];
+  const OPTIONAL = ['soakStart', 'soakEnd', 'podRate', 'peakRate'];
 
   // The epsilon stops floating point noise from adding a whole step.
   const ceilTo = (value, step) => Math.ceil(value / step - 1e-9) * step;
@@ -47,6 +47,9 @@
     }
     if (isBlank(input.soakStart) !== isBlank(input.soakEnd)) {
       errors[isBlank(input.soakStart) ? 'soakStart' : 'soakEnd'] = { ja: 'ソーク試験の値は両方入力するか、両方空にしてください。', en: 'Enter both soak test values or neither.' };
+    }
+    if (isBlank(input.podRate) !== isBlank(input.peakRate)) {
+      errors[isBlank(input.podRate) ? 'podRate' : 'peakRate'] = { ja: 'Pod 数を出すには両方入力してください。', en: 'Enter both values to get a pod count.' };
     }
     return { errors, values };
   }
@@ -80,6 +83,9 @@
       cpuRequest: ceilTo(v.cpuSteady, LIMITS.cpuStepMillis),
       cpuLimit: ceilTo(v.cpuPeak * v.headroom, LIMITS.cpuStepMillis)
     };
+
+    // Only when both throughput values were measured or given.
+    if (v.podRate && v.peakRate) result.replicas = Math.ceil(v.peakRate / v.podRate - 1e-9);
 
     if (result.cpuLimit <= 1000) {
       warnings.push({ ja: 'CPU limit が 1 コア以下の場合、JVM はプロセッサを 1 個と認識し、GC やスレッドプールの既定値が変わります（§5.6）。', en: 'With a CPU limit of 1 core or less the JVM sees 1 processor, which changes GC and ' +
