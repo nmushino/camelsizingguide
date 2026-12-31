@@ -21,14 +21,15 @@
   <button type="button" class="btn btn-default" data-set-lang="en">English</button>
 </div>
 <h1><span lang="ja">Apache Camel サイジングガイド</span><span lang="en">Apache Camel Sizing Guide</span></h1>
-<p><span lang="ja">Red Hat build of Apache Camel 4.22 向け。設計段階の概算見積りと、稼働中のアプリケーションの実測値によるサイジングができます。</span><span lang="en">For Red Hat build of Apache Camel 4.22. Get a rough design-time estimate, then size from measurements of the running application.</span></p>
+<p><span lang="ja">Red Hat build of Apache Camel 4.22 向け。設計段階の概算見積りと、サイジングの考え方・測定手順を確認できます。</span><span lang="en">For Red Hat build of Apache Camel 4.22. Get a rough design-time estimate, and see how to reason about and measure sizing.</span></p>
 
 <ul class="nav nav-tabs" role="tablist">
   <li class="active"><a href="#estimate" role="tab"><span lang="ja">1. 概算見積り</span><span lang="en">1. Estimate</span></a></li>
   <li><a href="#understand" role="tab"><span lang="ja">2. 理解する</span><span lang="en">2. Understand</span></a></li>
   <li><a href="#check" role="tab"><span lang="ja">3. 構成を点検する</span><span lang="en">3. Check your design</span></a></li>
   <li><a href="#measure" role="tab"><span lang="ja">4. 測定する</span><span lang="en">4. Measure</span></a></li>
-  <li><a href="#derive" role="tab"><span lang="ja">5. 実測から設定値</span><span lang="en">5. Settings from measurements</span></a></li>
+  <!-- 一時的に非表示 / temporarily hidden: remove class="hidden" to restore -->
+  <li class="hidden"><a href="#derive" role="tab"><span lang="ja">5. 実測から設定値</span><span lang="en">5. Settings from measurements</span></a></li>
 </ul>
 
 <section id="estimate" role="tabpanel">
@@ -140,6 +141,9 @@
 <ul><li><span lang="ja">並行度の調整: スレッドプール、concurrentConsumers、Kafka の consumer 数。</span><span lang="en">Concurrency tuning: pools, concurrentConsumers, Kafka consumers.</span></li><li><span lang="ja">垂直スケール: CPU とメモリを増やし再測定。</span><span lang="en">Vertical scaling: more CPU and memory, then re-test.</span></li><li><span lang="ja">水平スケール: ステートレスなルートや競合 consumer が対象。メモリ内集約、排他ロックの File consumer、singleton は不可。下流が限界なら throttle や circuit breaker。</span><span lang="en">Horizontal scaling: stateless routes and competing consumers; not in-memory aggregation, exclusive file locks or singletons. If downstream is the limit, throttle instead.</span></li></ul>
 </details>
 <h3><span lang="ja">参考資料</span><span lang="en">Further reading</span> <span class="label label-info"><span lang="ja">ガイド</span><span lang="en">Guide</span> §6</span></h3><ul><li><a href="https://camel.apache.org/manual/threading-model.html">Camel Threading Model</a></li><li><a href="https://camel.apache.org/manual/stream-caching.html">Camel Stream Caching</a></li><li><a href="https://camel.apache.org/components/next/kafka-component.html">Kafka Component</a></li><li><a href="https://camel.apache.org/components/next/http-component.html">HTTP Component</a></li><li><a href="https://hawt.io/">Hawtio</a></li></ul>
+<details open><summary><b><span lang="ja">Kubernetes でのサイジングの注意</span><span lang="en">Sizing for Kubernetes</span></b> <span class="label label-info"><span lang="ja">ガイド</span><span lang="en">Guide</span> §5.6</span></summary>
+<ul><li><span lang="ja">コンテナの上限はヒープだけでなく、metaspace、スレッドスタック、direct buffer、code cache、ネイティブメモリを含めて考えます。目安は -Xmx + 25～30% 以上。</span><span lang="en">The limit must cover heap, metaspace, thread stacks, direct buffers, code cache and native memory: at least -Xmx plus 25 to 30%.</span></li><li><span lang="ja">-Xmx より -XX:MaxRAMPercentage（目安 70～75%）を使います。</span><span lang="en">Prefer -XX:MaxRAMPercentage (typically 70 to 75%) over -Xmx.</span></li><li><span lang="ja">CPU limit は JVM が認識するプロセッサ数を決め、GC スレッドやプールの既定値に影響します。</span><span lang="en">The CPU limit sets the processor count the JVM sees, affecting GC threads and pool defaults.</span></li><li><span lang="ja">requests は定常値、limits はピーク値に合わせます。上限は観測ピークの 1.5～2 倍が出発点です。</span><span lang="en">Set requests to sustained use and limits to peak; start at 1.5 to 2 times the observed peak.</span></li></ul>
+</details>
 </section>
 
 <section id="derive" role="tabpanel" hidden>
@@ -178,9 +182,6 @@
     <pre id="yaml"></pre>
     <button type="button" class="btn btn-default" id="copy"><span lang="ja">コピー</span><span lang="en">Copy</span></button>
   </div>
-<details open><summary><b><span lang="ja">Kubernetes でのサイジングの注意</span><span lang="en">Sizing for Kubernetes</span></b> <span class="label label-info"><span lang="ja">ガイド</span><span lang="en">Guide</span> §5.6</span></summary>
-<ul><li><span lang="ja">コンテナの上限はヒープだけでなく、metaspace、スレッドスタック、direct buffer、code cache、ネイティブメモリを含めて考えます。目安は -Xmx + 25～30% 以上。</span><span lang="en">The limit must cover heap, metaspace, thread stacks, direct buffers, code cache and native memory: at least -Xmx plus 25 to 30%.</span></li><li><span lang="ja">-Xmx より -XX:MaxRAMPercentage（目安 70～75%）を使います。</span><span lang="en">Prefer -XX:MaxRAMPercentage (typically 70 to 75%) over -Xmx.</span></li><li><span lang="ja">CPU limit は JVM が認識するプロセッサ数を決め、GC スレッドやプールの既定値に影響します。</span><span lang="en">The CPU limit sets the processor count the JVM sees, affecting GC threads and pool defaults.</span></li><li><span lang="ja">requests は定常値、limits はピーク値に合わせます。上限は観測ピークの 1.5～2 倍が出発点です。</span><span lang="en">Set requests to sustained use and limits to peak; start at 1.5 to 2 times the observed peak.</span></li></ul>
-</details>
 </section>
 
 <footer class="small"><span lang="ja">
