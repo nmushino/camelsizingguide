@@ -2,7 +2,7 @@
 (function () {
   const $ = (selector) => document.querySelector(selector);
 
-  let lang = 'ja';
+  let lang = 'en';
   const t = (message) => message[lang];
   const TEXT = {
     title: { ja: 'Apache Camel サイジングガイド', en: 'Apache Camel Sizing Guide' },
@@ -174,5 +174,5 @@
     setLanguage(b.dataset.setLang);
   }));
   const saved = localStorage.getItem('lang');
-  setLanguage(saved === 'ja' || saved === 'en' ? saved : (navigator.language.startsWith('ja') ? 'ja' : 'en'));
+  setLanguage(saved === 'ja' ? 'ja' : 'en');
 })();
