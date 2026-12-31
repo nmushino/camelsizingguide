@@ -1,21 +1,32 @@
-# Fuse Sizing Guide
+# Apache Camel サイジングガイド
 
+Red Hat build of Apache Camel 4.22 向けの、実測値に基づくサイジングガイドです。
+設計情報からリソース量を予測するのではなく、よくある落とし穴の指摘、稼働中アプリケーションの測定手順の説明、
+実測値からの Kubernetes 設定値の算出を行います。詳細は [docs/design.md](docs/design.md) を参照してください。
 
-To run the application locally, make sure you have Nodejs and NPM installed. 
+## 起動
 
-Clone the repository, 
-
-`git clone https://github.com/weimeilin79/fusesizingguide.git`
-
-And go to the directory, and start the application.
+Node.js と npm が必要です。
 
 ```
-cd fusesizingguide
+npm install
 npm start
 ```
 
-You will be able to access the sizing application via 
+`http://localhost:8080` を開きます（ポートは `PORT` で変更できます）。
 
-`http://localhost:8080`
+## テスト
 
+```
+npm test
+```
 
+---
+
+## English
+
+A measurement-based sizing guide for Red Hat build of Apache Camel 4.22. It does not predict resources from a design.
+It lists common resource traps, explains how to measure a running application, and derives Kubernetes settings
+from the measured values. The UI is available in Japanese and English.
+
+Run with `npm install` and `npm start`, then open `http://localhost:8080`. Test with `npm test`.

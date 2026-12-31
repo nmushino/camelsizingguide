@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Apache Camel サイジングガイド</title>
+<link rel="stylesheet" href="vendor/patternfly/css/patternfly.css">
+<link rel="stylesheet" href="vendor/patternfly/css/patternfly-additions.css">
+<style>
+  html[lang=ja] [lang=en], html[lang=en] [lang=ja] { display: none; }
+  [role=tabpanel][hidden] { display: none; }
+  .nav-tabs { margin-bottom: 20px; }
+  footer { border-top: 1px solid #d5d5d5; margin-top: 40px; padding: 20px 0; }
+</style>
+</head>
+<body>
+<div class="container">
+<div class="btn-group pull-right" role="group" aria-label="Language / 言語" style="margin-top:20px">
+  <button type="button" class="btn btn-default" data-set-lang="ja">日本語</button>
+  <button type="button" class="btn btn-default" data-set-lang="en">English</button>
+</div>
+<h1><span lang="ja">Apache Camel サイジングガイド</span><span lang="en">Apache Camel Sizing Guide</span></h1>
+<p><span lang="ja">Red Hat build of Apache Camel 4.22 向け。設計時の推測ではなく、稼働中のアプリケーションの実測値からサイジングします。</span><span lang="en">For Red Hat build of Apache Camel 4.22. Size from measurements of a running application, not from design-time guesses.</span></p>
+
+<ul class="nav nav-tabs" role="tablist">
+  <li class="active"><a href="#understand" role="tab"><span lang="ja">1. 理解する</span><span lang="en">1. Understand</span></a></li>
+  <li><a href="#check" role="tab"><span lang="ja">2. 構成を点検する</span><span lang="en">2. Check your design</span></a></li>
+  <li><a href="#measure" role="tab"><span lang="ja">3. 測定する</span><span lang="en">3. Measure</span></a></li>
+  <li><a href="#derive" role="tab"><span lang="ja">4. 設定値を導く</span><span lang="en">4. Derive settings</span></a></li>
+</ul>
+
+<section id="understand" role="tabpanel">
+  <h3><span lang="ja">サイジング計算機がない理由</span><span lang="en">Why there is no sizing calculator</span></h3>
+  <ul>
+    <li><span lang="ja">スループットやメッセージサイズは、システムを動かす前に正確に分かることがほとんどありません。</span><span lang="en">Throughput and message size are rarely known reliably before the system runs.</span></li>
+    <li><span lang="ja">ルート、コンポーネント、トラフィックは変化するため、見積りはすぐ古くなります。</span><span lang="en">Routes, components and traffic change, so estimates go stale.</span></li>
+    <li><span lang="ja">多くの場合、処理中のメッセージ本体と独自コードが支配的ですが、どちらも予測できません。</span><span lang="en">Message bodies in flight and custom code usually dominate, and neither can be predicted.</span></li>
+    <li><span lang="ja">ランタイム、JVM、コンテナの設定によって結果が変わります。</span><span lang="en">Runtime, JVM and container settings change the result.</span></li>
+  </ul>
+  <h3><span lang="ja">リソース消費の要因（予測しやすい順）</span><span lang="en">What drives consumption, from most to least predictable</span></h3>
+  <ol>
+    <li><b><span lang="ja">ランタイムの基礎消費</span><span lang="en">Runtime baseline</span></b><span lang="ja">: Spring Boot、Quarkus、Camel Main と JVM。</span><span lang="en">: Spring Boot, Quarkus or Camel Main, and the JVM.</span></li>
+    <li><b><span lang="ja">スレッドプール</span><span lang="en">Thread pools</span></b><span lang="ja">: プラットフォームスレッド 1 本あたり約 1 MB のスタック。</span><span lang="en">: about 1 MB of stack per platform thread.</span></li>
+    <li><b><span lang="ja">コンポーネントのリソース</span><span lang="en">Component resources</span></b><span lang="ja">: クライアントのバッファや接続プール（インスタンスごと）。</span><span lang="en">: client buffers and connection pools, per instance.</span></li>
+    <li><b><span lang="ja">ルート構造と EIP</span><span lang="en">Route structure and EIPs</span></b><span lang="ja">: Split、Multicast、Aggregate、Wire Tap は使用量を倍増させます。</span><span lang="en">: Split, Multicast, Aggregate and Wire Tap multiply usage.</span></li>
+    <li><b><span lang="ja">処理中のメッセージ本体</span><span lang="en">Message bodies in flight</span></b><span lang="ja">: おおよそ平均サイズ &times; 同時処理中の exchange 数。</span><span lang="en">: roughly average size &times; concurrent exchanges.</span></li>
+    <li><b><span lang="ja">独自のビジネスロジック</span><span lang="en">Custom business logic</span></b><span lang="ja">: コストは測定しないと分かりません。</span><span lang="en">: only measurement reveals its cost.</span></li>
+  </ol>
+  <p><span lang="ja">データ形式と可観測性の機能も CPU とメモリを消費します。</span><span lang="en">Data formats and observability features also add to CPU and memory.</span></p>
+</section>
+
+<section id="check" role="tabpanel" hidden>
+  <p><span lang="ja">アプリケーションで使っているものを選んでください。リスクを表示するもので、リソース量は見積りません。</span><span lang="en">Select what your application uses. This lists risks; it does not estimate resources.</span></p>
+  <form id="configForm"><div class="row"><div class="col-md-4"><h4><span lang="ja">EIP とデータ</span><span lang="en">EIPs and data</span></h4><div class="checkbox"><label><input type="checkbox" name="aggregate"><span lang="ja"> Aggregate EIP を使用</span><span lang="en"> Aggregate EIP</span></label></div>
+<div class="checkbox"><label><input type="checkbox" name="completionTimeout"><span lang="ja"> &hellip; completion timeout を設定済み</span><span lang="en"> &hellip; with a completion timeout</span></label></div>
+<div class="checkbox"><label><input type="checkbox" name="inMemoryAggregate"><span lang="ja"> 集約リポジトリがメモリ内</span><span lang="en"> Aggregation repository is in memory</span></label></div>
+<div class="checkbox"><label><input type="checkbox" name="parallelSplit"><span lang="ja"> Parallel Split を使用</span><span lang="en"> Parallel Split</span></label></div>
+<div class="checkbox"><label><input type="checkbox" name="splitStreaming"><span lang="ja"> &hellip; streaming を有効化</span><span lang="en"> &hellip; with streaming</span></label></div>
+<div class="checkbox"><label><input type="checkbox" name="largeDocuments"><span lang="ja"> 大きなメッセージ本文や文書を扱う</span><span lang="en"> Large message bodies or documents</span></label></div>
+<div class="checkbox"><label><input type="checkbox" name="csvNoLazyLoad"><span lang="ja"> lazyLoad なしの CSV</span><span lang="en"> CSV without lazyLoad</span></label></div>
+<div class="checkbox"><label><input type="checkbox" name="jaxb"> JAXB</label></div>
+<div class="checkbox"><label><input type="checkbox" name="xslt"> XSLT</label></div>
+</div>
+<div class="col-md-4"><h4><span lang="ja">エンドポイントとエラー処理</span><span lang="en">Endpoints and errors</span></h4><div class="checkbox"><label><input type="checkbox" name="httpProducer"><span lang="ja"> HTTP producer を使用</span><span lang="en"> HTTP producer</span></label></div>
+<div class="checkbox"><label><input type="checkbox" name="uniqueToD"><span lang="ja"> toD() の URI にメッセージ固有の値を含む</span><span lang="en"> toD() URI contains per-message values</span></label></div>
+<div class="checkbox"><label><input type="checkbox" name="exclusiveFile"><span lang="ja"> 排他読み取りロックを使う File consumer</span><span lang="en"> File consumer with exclusive read lock</span></label></div>
+<div class="checkbox"><label><input type="checkbox" name="singletonRoute"><span lang="ja"> singleton（クラスタリーダー）ルート</span><span lang="en"> Singleton (cluster leader) route</span></label></div>
+<div class="checkbox"><label><input type="checkbox" name="streamCachingOff"><span lang="ja"> stream caching を無効化</span><span lang="en"> Stream caching disabled</span></label></div>
+<div class="checkbox"><label><input type="checkbox" name="highSpoolThreshold"><span lang="ja"> spool 閾値を引き上げている</span><span lang="en"> Spool threshold raised</span></label></div>
+<label for="redeliveries"><span lang="ja">再配信の最大回数</span><span lang="en">Maximum redeliveries</span></label><input type="number" min="0" class="form-control" id="redeliveries" name="redeliveries"><label for="redeliveryDelay"><span lang="ja">再配信の遅延（秒）</span><span lang="en">Redelivery delay (seconds)</span></label><input type="number" min="0" class="form-control" id="redeliveryDelay" name="redeliveryDelay"></div>
+<div class="col-md-4"><h4><span lang="ja">可観測性と個数</span><span lang="en">Observability and counts</span></h4><div class="checkbox"><label><input type="checkbox" name="jmxExtended"><span lang="ja"> JMX の Extended 統計</span><span lang="en"> JMX extended statistics</span></label></div>
+<div class="checkbox"><label><input type="checkbox" name="micrometer"> Micrometer</label></div>
+<div class="checkbox"><label><input type="checkbox" name="messageHistory"><span lang="ja"> メッセージ履歴</span><span lang="en"> Message history</span></label></div>
+<div class="checkbox"><label><input type="checkbox" name="tracing"><span lang="ja"> OpenTelemetry トレーシング</span><span lang="en"> OpenTelemetry tracing</span></label></div>
+<label for="kafkaProducers"><span lang="ja">Kafka producer のインスタンス数</span><span lang="en">Kafka producer instances</span></label><input type="number" min="0" class="form-control" id="kafkaProducers" name="kafkaProducers" placeholder="0"><label for="bufferMemoryMB"><span lang="ja">bufferMemorySize（MB）</span><span lang="en">bufferMemorySize (MB)</span></label><input type="number" min="0" class="form-control" id="bufferMemoryMB" name="bufferMemoryMB" placeholder="32"><label for="kafkaConsumers"><span lang="ja">Kafka consumer のインスタンス数</span><span lang="en">Kafka consumer instances</span></label><input type="number" min="0" class="form-control" id="kafkaConsumers" name="kafkaConsumers" placeholder="0"><label for="fetchMaxMB"><span lang="ja">fetchMaxBytes（MB）</span><span lang="en">fetchMaxBytes (MB)</span></label><input type="number" min="0" class="form-control" id="fetchMaxMB" name="fetchMaxMB" placeholder="50"><label for="platformThreads"><span lang="ja">プラットフォームスレッド数</span><span lang="en">Platform threads</span></label><input type="number" min="0" class="form-control" id="platformThreads" name="platformThreads" placeholder="0"></div>
+</div></form>
+  <h3><span lang="ja">指摘事項</span><span lang="en">Findings</span></h3>
+  <div id="findings" aria-live="polite"></div>
+  <div id="ceilings"></div>
+</section>
+
+<section id="measure" role="tabpanel" hidden>
+  <h3><span lang="ja">測定手順</span><span lang="en">Procedure</span></h3>
+  <p><span lang="ja">余裕のある上限値から始め、負荷生成ツールは別の基盤で実行します。</span><span lang="en">Start with generous limits, and run the load generator on separate infrastructure.</span></p>
+  <ol class="list-unstyled"><li><label><input type="checkbox"> <b><span lang="ja">代表的なワークロードを定義する</span><span lang="en">Define a representative workload</span></b></label><br><span lang="ja">現実的なメッセージサイズ、ルートの比率、バックエンドの応答時間、エラー率。</span><span lang="en">Realistic message sizes, route mix, backend response times and error rates.</span></li><li><label><input type="checkbox"> <b><span lang="ja">フェーズ 1: アイドル時の基準値</span><span lang="en">Phase 1: idle baseline</span></b></label><br><span lang="ja">無負荷で GC 後ヒープ、スレッド数、metaspace、CPU を記録します。</span><span lang="en">No traffic. Record heap after GC, thread count, metaspace and CPU.</span></li><li><label><input type="checkbox"> <b><span lang="ja">フェーズ 2: 段階的な負荷増加</span><span lang="en">Phase 2: step-load ramp</span></b></label><br><span lang="ja">ピークの 25%、50%、75%、100% を各数分。急に上向く曲線がないか確認します。</span><span lang="en">25%, 50%, 75% and 100% of peak rate, several minutes each. Look for a curve that bends upward.</span></li><li><label><input type="checkbox"> <b><span lang="ja">フェーズ 3: ピーク定常負荷</span><span lang="en">Phase 3: steady state at peak</span></b></label><br><span lang="ja">30～60 分以上。GC 後ヒープ、スレッド数、P95/P99 レイテンシを記録します。</span><span lang="en">30 to 60 minutes or more. Record heap after GC, threads and P95/P99 latency.</span></li><li><label><input type="checkbox"> <b><span lang="ja">フェーズ 4: ソーク試験</span><span lang="en">Phase 4: soak test</span></b></label><br><span lang="ja">数時間以上（理想は 24 時間）。開始時と終了時の GC 後ヒープを比較します。</span><span lang="en">Several hours, ideally 24. Compare heap after GC at start and end.</span></li></ol>
+  <h3><span lang="ja">観測項目</span><span lang="en">What to observe</span></h3>
+  <table class="table table-striped table-bordered"><tbody><tr><td><span lang="ja">Full GC 後のヒープ</span><span lang="en">Heap after full GC</span></td><td><span lang="ja">最大ヒープの 70～80% を超える場合はヒープを増やします。</span><span lang="en">Above 70&ndash;80% of max heap: increase the heap.</span></td></tr><tr><td><span lang="ja">GC の頻度と時間</span><span lang="en">GC frequency and duration</span></td><td><span lang="ja">Full GC が頻発する場合はメモリが不足気味です。</span><span lang="en">Frequent full GCs mean memory is tight.</span></td></tr><tr><td>Metaspace</td><td><span lang="ja">起動後に安定するはずです。</span><span lang="en">Should settle after startup.</span></td></tr><tr><td><span lang="ja">ルートのレイテンシ（P50、P99）</span><span lang="en">Route latency (P50, P99)</span></td><td><span lang="ja">スループット一定で増える場合は CPU 飽和が疑われます。</span><span lang="en">Rising at constant throughput suggests CPU saturation.</span></td></tr><tr><td><span lang="ja">処理中（in-flight）の exchange 数</span><span lang="en">In-flight exchanges</span></td><td><span lang="ja">安定なら正常。増え続ける場合は能力不足です。並行度の調整、スケールアップ、スケールアウトの順に検討します。</span><span lang="en">Steady is healthy. Growing means under-provisioned: tune concurrency, then scale up, then scale out.</span></td></tr><tr><td><span lang="ja">SEDA のキュー長</span><span lang="en">SEDA queue depth</span></td><td><span lang="ja">常に満杯なら consumer が追いついていません。</span><span lang="en">Constantly full: consumers cannot keep up.</span></td></tr><tr><td><span lang="ja">スレッドプール</span><span lang="en">Thread pools</span></td><td><span lang="ja">largestPoolSize が maximumPoolSize に達し、キューが増える場合はプール不足です。</span><span lang="en">largestPoolSize at maximumPoolSize with a growing queue: pool is undersized.</span></td></tr></tbody></table>
+  <p><span lang="ja">本番では JMX（Hawtio など）または Micrometer を使います。Developer Console と Camel TUI は開発・テスト用です。</span><span lang="en">Use JMX (for example with Hawtio) or Micrometer in production. The Developer Console and Camel TUI are for development and testing.</span></p>
+  <p><span lang="ja">ルート、コンポーネント、トラフィック、基盤のバージョン、下流システムの挙動が変わったら再測定してください。</span><span lang="en">Re-measure whenever routes, components, traffic, platform versions or downstream behaviour change.</span></p>
+</section>
+
+<section id="derive" role="tabpanel" hidden>
+  <div class="alert alert-info"><span class="pficon pficon-info"></span><span lang="ja">
+    以下の式はガイドの目安を本アプリが解釈したもので、Red Hat が公開している式ではありません。
+    実測値を入力し、結果は負荷をかけて検証してください。</span><span lang="en">
+    These formulas are this application's interpretation of the guide's rules of thumb, not formulas published by Red Hat.
+    Enter measured values and verify the result under load.</span></div>
+  <form id="sizingForm" class="form-horizontal" novalidate>
+<div class="form-group"><label class="col-sm-5 control-label" for="heapAfterGc"><span lang="ja">GC 後ヒープのピーク </span><span lang="en">Peak heap after GC </span><span class="text-muted">(MiB)</span></label><div class="col-sm-4"><input type="number" step="any" min="0" class="form-control" id="heapAfterGc" name="heapAfterGc" value=""><span class="help-block" data-error="heapAfterGc"></span></div></div>
+<div class="form-group"><label class="col-sm-5 control-label" for="nonHeap"><span lang="ja">非ヒープ使用量 </span><span lang="en">Non-heap usage </span><span class="text-muted">(MiB)</span></label><div class="col-sm-4"><input type="number" step="any" min="0" class="form-control" id="nonHeap" name="nonHeap" value=""><span class="help-block" data-error="nonHeap"></span></div></div>
+<div class="form-group"><label class="col-sm-5 control-label" for="memPeak"><span lang="ja">コンテナメモリ（ピーク） </span><span lang="en">Container memory, peak </span><span class="text-muted">(MiB)</span></label><div class="col-sm-4"><input type="number" step="any" min="0" class="form-control" id="memPeak" name="memPeak" value=""><span class="help-block" data-error="memPeak"></span></div></div>
+<div class="form-group"><label class="col-sm-5 control-label" for="memSteady"><span lang="ja">コンテナメモリ（定常） </span><span lang="en">Container memory, steady </span><span class="text-muted">(MiB)</span></label><div class="col-sm-4"><input type="number" step="any" min="0" class="form-control" id="memSteady" name="memSteady" value=""><span class="help-block" data-error="memSteady"></span></div></div>
+<div class="form-group"><label class="col-sm-5 control-label" for="cpuSteady"><span lang="ja">CPU（定常） </span><span lang="en">CPU, steady </span><span class="text-muted">(millicores)</span></label><div class="col-sm-4"><input type="number" step="any" min="0" class="form-control" id="cpuSteady" name="cpuSteady" value=""><span class="help-block" data-error="cpuSteady"></span></div></div>
+<div class="form-group"><label class="col-sm-5 control-label" for="cpuPeak"><span lang="ja">CPU（ピーク） </span><span lang="en">CPU, peak </span><span class="text-muted">(millicores)</span></label><div class="col-sm-4"><input type="number" step="any" min="0" class="form-control" id="cpuPeak" name="cpuPeak" value=""><span class="help-block" data-error="cpuPeak"></span></div></div>
+<div class="form-group"><label class="col-sm-5 control-label" for="headroom"><span lang="ja">余裕率 </span><span lang="en">Headroom factor </span><span class="text-muted"><span lang="ja">(1.5～2.0)</span><span lang="en">(1.5 to 2.0)</span></span></label><div class="col-sm-4"><input type="number" step="any" min="0" class="form-control" id="headroom" name="headroom" value="1.5"><span class="help-block" data-error="headroom"></span></div></div>
+<div class="form-group"><label class="col-sm-5 control-label" for="soakStart"><span lang="ja">ソーク試験開始時の GC 後ヒープ </span><span lang="en">Soak test: heap after GC at start </span><span class="text-muted"><span lang="ja">(MiB、任意)</span><span lang="en">(MiB, optional)</span></span></label><div class="col-sm-4"><input type="number" step="any" min="0" class="form-control" id="soakStart" name="soakStart" value=""><span class="help-block" data-error="soakStart"></span></div></div>
+<div class="form-group"><label class="col-sm-5 control-label" for="soakEnd"><span lang="ja">ソーク試験終了時の GC 後ヒープ </span><span lang="en">Soak test: heap after GC at end </span><span class="text-muted"><span lang="ja">(MiB、任意)</span><span lang="en">(MiB, optional)</span></span></label><div class="col-sm-4"><input type="number" step="any" min="0" class="form-control" id="soakEnd" name="soakEnd" value=""><span class="help-block" data-error="soakEnd"></span></div></div>
+
+    <div class="form-group"><div class="col-sm-offset-5 col-sm-7">
+      <button type="submit" class="btn btn-primary"><span lang="ja">算出</span><span lang="en">Calculate</span></button>
+      <button type="reset" class="btn btn-default"><span lang="ja">リセット</span><span lang="en">Reset</span></button>
+    </div></div>
+  </form>
+  <div id="warnings" aria-live="polite"></div>
+  <div id="result" hidden>
+    <h3><span lang="ja">推奨設定値</span><span lang="en">Suggested settings</span></h3>
+    <p><span lang="ja">最大ヒープ相当: </span><span lang="en">Equivalent maximum heap: </span><b id="xmx"></b> MiB</p>
+    <pre id="yaml"></pre>
+    <button type="button" class="btn btn-default" id="copy"><span lang="ja">コピー</span><span lang="en">Copy</span></button>
+  </div>
+</section>
+
+<footer class="small"><span lang="ja">
+  Red Hat の </span><span lang="en">
+  Based on </span><a href="https://docs.redhat.com/en/documentation/red_hat_build_of_apache_camel/4.22/html-single/understanding_resource_consumption_in_apache_camel_applications/index">Understanding resource consumption in Apache Camel applications</a><span lang="ja"> を基に、
+  要約・翻案して掲載しています。ライセンス: </span><span lang="en"> by Red Hat,
+  summarised and adapted under </span><a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a><span lang="ja">
+</span><span lang="en">.
+</span></footer>
+</div>
+<script src="js/rules.js"></script>
+<script src="js/sizing.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
