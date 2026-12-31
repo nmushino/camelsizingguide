@@ -68,6 +68,45 @@
   configForm.addEventListener('submit', (event) => event.preventDefault());
 
   const sizingForm = $('#sizingForm');
+
+  function renderExplanation(r, basis, v) {
+    const n = (x) => Math.round(x);
+    const rows = [
+      ['limits.memory', r.memoryLimit + 'Mi',
+        { ja: 'コンテナが使えるメモリの上限。超えると強制終了（OOMKilled）されます。',
+          en: 'Most memory the container may use. Above this it is killed (OOMKilled).' },
+        { ja: '次の3つの最大値を 64 MiB 単位に切り上げ: ヒープ ÷ 0.75 = ' + n(basis.heapShare) +
+            '、ヒープ + 非ヒープ = ' + n(basis.heapPlusNonHeap) + '、ピーク × 余裕率 = ' + n(basis.observedPeak),
+          en: 'Largest of these, rounded up to 64 MiB: heap / 0.75 = ' + n(basis.heapShare) +
+            ', heap + non-heap = ' + n(basis.heapPlusNonHeap) + ', peak x headroom = ' + n(basis.observedPeak) }],
+      ['requests.memory', r.memoryRequest + 'Mi',
+        { ja: 'Pod の配置時に確保されるメモリ量。', en: 'Memory reserved when the pod is scheduled.' },
+        { ja: '定常メモリ ' + v.memSteady + ' を 64 MiB 単位に切り上げ',
+          en: 'Steady memory ' + v.memSteady + ', rounded up to 64 MiB' }],
+      ['requests.cpu', r.cpuRequest + 'm',
+        { ja: 'Pod の配置時に確保される CPU。', en: 'CPU reserved when the pod is scheduled.' },
+        { ja: '定常 CPU ' + v.cpuSteady + ' を 50m 単位に切り上げ',
+          en: 'Steady CPU ' + v.cpuSteady + ', rounded up to 50m' }],
+      ['limits.cpu', r.cpuLimit + 'm',
+        { ja: 'コンテナが使える CPU の上限。超えると処理が遅くなります。',
+          en: 'Most CPU the container may use. Above this it is throttled.' },
+        { ja: 'ピーク CPU ' + v.cpuPeak + ' × 余裕率 ' + v.headroom + ' を 50m 単位に切り上げ',
+          en: 'Peak CPU ' + v.cpuPeak + ' x headroom ' + v.headroom + ', rounded up to 50m' }],
+      ['MaxRAMPercentage', r.maxRamPercentage + '%',
+        { ja: 'limits.memory のうち Java ヒープに使う割合。', en: 'Share of limits.memory given to the Java heap.' },
+        { ja: '必要ヒープ ' + r.xmx + ' MiB（GC 後ピーク ' + v.heapAfterGc + ' ÷ 0.70 を切り上げ）÷ limits.memory ' + r.memoryLimit,
+          en: 'Required heap ' + r.xmx + ' MiB (after-GC peak ' + v.heapAfterGc + ' / 0.70, rounded up) / limits.memory ' + r.memoryLimit }]
+    ];
+    $('#explain').replaceChildren(...rows.map(([name, value, meaning, how]) => {
+      const row = el('tr');
+      const head = el('td');
+      head.append(el('code', '', name));
+      const strong = el('td');
+      strong.append(el('strong', '', value));
+      row.append(head, strong, el('td', '', t(meaning)), el('td', '', t(how)));
+      return row;
+    }));
+  }
   function clearOutput() {
     sizingForm.querySelectorAll('[data-error]').forEach((node) => {
       node.textContent = '';
@@ -79,7 +118,7 @@
   }
   function calculate() {
     clearOutput();
-    const { errors, warnings, result } = Sizing.calculate(values(sizingForm));
+    const { errors, warnings, result, basis, values: measured } = Sizing.calculate(values(sizingForm));
     Object.entries(errors).forEach(([field, message]) => {
       const node = sizingForm.querySelector('[data-error="' + field + '"]');
       node.textContent = t(message);
@@ -87,7 +126,7 @@
     });
     $('#warnings').replaceChildren(...warnings.map((w) => el('div', 'alert alert-warning', t(w))));
     if (result) {
-      $('#xmx').textContent = result.xmx;
+      renderExplanation(result, basis, measured);
       $('#yaml').textContent = Sizing.toYaml(result);
       $('#result').hidden = false;
     }
@@ -97,6 +136,14 @@
     event.preventDefault();
     calculated = true;
     calculate();
+  });
+  const SAMPLE = { heapAfterGc: 700, nonHeap: 200, memPeak: 1200, memSteady: 900,
+    cpuSteady: 500, cpuPeak: 1200, headroom: 1.5, soakStart: '', soakEnd: '' };
+  $('#sample').addEventListener('click', () => {
+    Object.entries(SAMPLE).forEach(([name, value]) => { sizingForm.elements[name].value = value; });
+    calculated = true;
+    calculate();
+    $('#result').scrollIntoView();
   });
   // Old output must not stay next to edited or cleared inputs.
   const discard = () => { calculated = false; clearOutput(); };

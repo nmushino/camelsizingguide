@@ -64,9 +64,13 @@
     }
 
     const xmx = ceilTo(v.heapAfterGc / LIMITS.heapTargetRatio, LIMITS.memoryStepMiB);
-    const memoryLimit = ceilTo(
-      Math.max(xmx / LIMITS.heapShareOfLimit, xmx + v.nonHeap, v.memPeak * v.headroom),
-      LIMITS.memoryStepMiB);
+    // Candidates for the memory limit; the largest one wins.
+    const basis = {
+      heapShare: xmx / LIMITS.heapShareOfLimit,
+      heapPlusNonHeap: xmx + v.nonHeap,
+      observedPeak: v.memPeak * v.headroom
+    };
+    const memoryLimit = ceilTo(Math.max(...Object.values(basis)), LIMITS.memoryStepMiB);
     const result = {
       xmx,
       memoryLimit,
@@ -81,7 +85,7 @@
       warnings.push({ ja: 'CPU limit が 1 コア以下の場合、JVM はプロセッサを 1 個と認識し、GC やスレッドプールの既定値が変わります（§5.6）。', en: 'With a CPU limit of 1 core or less the JVM sees 1 processor, which changes GC and ' +
         'thread pool defaults (§5.6).' });
     }
-    return { errors, warnings, result };
+    return { errors, warnings, result, basis, values: v };
   }
 
   function toYaml(r) {
