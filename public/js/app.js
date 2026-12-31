@@ -169,6 +169,42 @@
       .catch(() => { $('#copy').textContent = t(TEXT.copyFailed); });
   });
 
+  const estimateForm = $('#estimateForm');
+  let estimated = false;
+  const clearEstimate = () => {
+    estimateForm.querySelectorAll('[data-est-error]').forEach((node) => {
+      node.textContent = '';
+      node.parentElement.classList.remove('has-error');
+    });
+    $('#estimateResult').hidden = true;
+  };
+  function renderEstimate() {
+    clearEstimate();
+    const data = {};
+    estimateForm.querySelectorAll('[name]').forEach((i) => { data[i.name] = i.value; });
+    const { errors, result } = Estimate.estimate(data);
+    Object.entries(errors).forEach(([field, message]) => {
+      const node = estimateForm.querySelector('[data-est-error="' + field + '"]');
+      node.textContent = t(message);
+      node.parentElement.classList.add('has-error');
+    });
+    if (!result) return;
+    estimateForm.parentElement.querySelectorAll('[data-est]').forEach((cell) => {
+      const [year, key] = cell.dataset.est.split('.');
+      cell.textContent = result[year][key];
+    });
+    $('#estimateResult').hidden = false;
+  }
+  estimateForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    estimated = true;
+    renderEstimate();
+    if (!$('#estimateResult').hidden) $('#estimateResult').scrollIntoView();
+  });
+  const discardEstimate = () => { estimated = false; clearEstimate(); };
+  estimateForm.addEventListener('input', discardEstimate);
+  estimateForm.addEventListener('reset', discardEstimate);
+
   const languageButtons = document.querySelectorAll('[data-set-lang]');
   function setLanguage(next) {
     lang = next;
@@ -180,6 +216,7 @@
       b.setAttribute('aria-pressed', active);
     });
     renderFindings();
+    if (estimated) renderEstimate();
     if (calculated) calculate();
     else $('#copy').textContent = t(TEXT.copy);
   }
