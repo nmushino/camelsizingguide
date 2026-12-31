@@ -137,14 +137,19 @@
     calculated = true;
     calculate();
   });
-  const SAMPLE = { heapAfterGc: 700, nonHeap: 200, memPeak: 1200, memSteady: 900,
-    cpuSteady: 500, cpuPeak: 1200, headroom: 1.5, soakStart: '', soakEnd: '' };
-  $('#sample').addEventListener('click', () => {
-    Object.entries(SAMPLE).forEach(([name, value]) => { sizingForm.elements[name].value = value; });
+  // Fictional measurements that show how the calculation behaves. Not recommendations.
+  const SAMPLES = {
+    api: { heapAfterGc: 150, nonHeap: 130, memPeak: 400, memSteady: 320, cpuSteady: 200, cpuPeak: 700 },
+    kafka: { heapAfterGc: 700, nonHeap: 200, memPeak: 1200, memSteady: 900, cpuSteady: 500, cpuPeak: 1200 },
+    file: { heapAfterGc: 1500, nonHeap: 250, memPeak: 2400, memSteady: 1600, cpuSteady: 600, cpuPeak: 1800 }
+  };
+  document.querySelectorAll('[data-sample]').forEach((button) => button.addEventListener('click', () => {
+    const sample = { ...SAMPLES[button.dataset.sample], headroom: 1.5, soakStart: '', soakEnd: '' };
+    Object.entries(sample).forEach(([name, value]) => { sizingForm.elements[name].value = value; });
     calculated = true;
     calculate();
     $('#result').scrollIntoView();
-  });
+  }));
   // Old output must not stay next to edited or cleared inputs.
   const discard = () => { calculated = false; clearOutput(); };
   sizingForm.addEventListener('input', discard);
