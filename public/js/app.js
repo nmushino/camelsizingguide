@@ -146,9 +146,9 @@
   document.querySelectorAll('[data-sample]').forEach((button) => button.addEventListener('click', () => {
     const sample = { ...SAMPLES[button.dataset.sample], headroom: 1.5, soakStart: '', soakEnd: '' };
     Object.entries(sample).forEach(([name, value]) => { sizingForm.elements[name].value = value; });
-    calculated = true;
-    calculate();
-    $('#result').scrollIntoView();
+    // Only fill the form; the result appears when the user presses Calculate.
+    discard();
+    sizingForm.querySelector('[type=submit]').focus();
   }));
   // Old output must not stay next to edited or cleared inputs.
   const discard = () => { calculated = false; clearOutput(); };
