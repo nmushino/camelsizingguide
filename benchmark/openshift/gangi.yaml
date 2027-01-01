@@ -1,0 +1,22 @@
+# Load generator inside the cluster, so that the network to your machine does not limit the load.
+# No Route on purpose: reach the screen with "oc port-forward".
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gangi
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: gangi}}
+  template:
+    metadata: {labels: {app: gangi}}
+    spec:
+      containers:
+        - name: gangi
+          image: quay.io/nmushino/gangi:latest
+          ports: [{containerPort: 8089}]
+          readinessProbe: {tcpSocket: {port: 8089}, periodSeconds: 3}
+          resources:
+            requests: {cpu: "4", memory: 4Gi}
+            limits: {cpu: "4", memory: 4Gi}
+          volumeMounts: [{name: data, mountPath: /deployments/data}]
+      volumes: [{name: data, emptyDir: {}}]

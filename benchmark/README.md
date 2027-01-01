@@ -42,6 +42,8 @@ curl -H 'Content-Type: application/xml' -d '<records><record><id>1</id><name>a</
 ```
 
 - `up` で起動したルートと同じ名前を指定します。
+- 負荷は 3 回かけ、平均の件数/秒から係数（件数/秒 ÷ コア数 × 300）を表示します。回数は `RUNS`、コア数は `CORES` で変えられます。
+- クラスタなど別の場所のアプリには `TARGET_URL=https://<ホスト名> ./run.sh load simple 16 60` のように指定します。
 - シナリオは自動で登録され、終了すると件数/秒、p95、エラー率が表示されます。同じ結果は Gangi の画面でも確認できます。
 - エラー 0 で p95 が目標内（simple 500 ms、medium 1 秒、complex 30 秒）なら合格です。ユーザー数を上げて、件数/秒が伸びなくなる点を探します。
 - `complex` は 20 MB を送るため、1 人から始めてください。
@@ -65,3 +67,17 @@ curl -H 'Content-Type: application/xml' -d '<records><record><id>1</id><name>a</
 | アプリが起動しない | `podman logs sizing-app` を確認します |
 | Gangi が起動しない | `podman logs sizing-gangi` を確認します |
 | `image platform (linux/amd64) does not match` | Apple シリコンでの Gangi の警告です。エミュレーションで動くため、負荷が伸びないことがあります |
+
+## クラスタ（OpenShift）で測る
+
+`oc` でログインした状態で実行します。`camel-sizing` 名前空間を作ります。
+
+```bash
+./openshift/deploy.sh build   # クラスタ上でアプリをビルド
+./openshift/measure.sh        # Gangi をクラスタ内に置き、3 ルートを測定（20 分前後）
+./openshift/deploy.sh down    # 名前空間ごと削除
+```
+
+- `measure.sh` は、ユーザー数を変えて短く試したあと、最も件数が伸びたユーザー数で 60 秒を 3 回かけて平均します。手元に `python3` と `curl` が必要です。
+- `deploy.sh up <ルート>` は認証のない Route を作ります。試験が終わったら削除してください。
+- Gangi の画面は `oc -n camel-sizing port-forward deployment/gangi 28092:8089` を実行して `http://localhost:28092` を開きます。

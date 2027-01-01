@@ -17,6 +17,7 @@
     copyFailed: { ja: 'コピーできません', en: 'Copy failed' },
     fuse7: { ja: '過去データ（Fuse 7）', en: 'Past data (Fuse 7)' },
     local: { ja: '手元の測定値（Camel 4.22 / Podman）', en: 'Local measurement (Camel 4.22 / Podman)' },
+    cluster: { ja: 'クラスタ測定値（Camel 4.22 / OpenShift）', en: 'Cluster measurement (Camel 4.22 / OpenShift)' },
     custom: { ja: '手入力の値', en: 'Your own figures' }
   };
 
