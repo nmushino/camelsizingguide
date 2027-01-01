@@ -10,7 +10,7 @@ export GANGI_PORT=${GANGI_PORT:-28090}
 JDK_IMAGE=registry.access.redhat.com/ubi9/openjdk-21
 
 usage() {
-  echo "usage: $0 build | up <simple|medium|complex> | load <pattern> <users> [seconds] | stats | down"
+  echo "usage: $0 build | up <simple|medium|complex> | gangi | load <pattern> <users> [seconds] | stats | down"
   exit 1
 }
 
@@ -63,6 +63,11 @@ case "${1:-}" in
     done
     echo "the application did not start; see: podman logs sizing-app" >&2
     exit 1
+    ;;
+  gangi)
+    podman network exists $NET || podman network create $NET >/dev/null
+    gangi
+    echo "ready: http://localhost:$GANGI_PORT"
     ;;
   load)
     delay_of "${2:-}" >/dev/null

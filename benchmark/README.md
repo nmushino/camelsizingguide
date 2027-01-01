@@ -4,15 +4,64 @@
 
 必要なもの: Podman（machine 起動済み）、python3、curl。初回はコンテナイメージと Maven の依存ライブラリをダウンロードします。
 
+コマンドは `benchmark/` フォルダで実行します。
+
+## 起動
+
 ```bash
-./run.sh build
-./run.sh up simple          # simple / medium / complex
+./run.sh build              # 初回と、app/ を変更したときだけ
+./run.sh up simple          # 試験用アプリと遅延スタブ（simple / medium / complex）
+./run.sh gangi              # 負荷ツール Gangi の画面
+```
+
+| 起動するもの | URL | 説明 |
+|---|---|---|
+| 試験用アプリ | `http://localhost:28080` | 画面はありません。`APP_PORT` で変更できます |
+| Gangi | `http://localhost:28090` | 負荷の実行と結果の画面。`GANGI_PORT` で変更できます |
+
+ルートを切り替えるときは `./run.sh up medium` のように実行し直します。
+
+## 確認
+
+```bash
+./run.sh stats                              # CPU・メモリと JVM の値
+curl http://localhost:28080/actuator/health  # "status":"UP" なら正常
+curl -H 'Content-Type: application/json' -d '{"records":[{"id":1,"name":"a","description":"b"}]}' http://localhost:28080/simple
+```
+
+最後の行は、送った `records` が返れば正常です。`medium` を起動した場合は URL の末尾を `/medium` にします。`complex` は XML を送り、`ok` が返ります。
+
+```bash
+curl -H 'Content-Type: application/xml' -d '<records><record><id>1</id><name>a</name><description>b</description></record></records>' http://localhost:28080/complex
+```
+
+## 負荷をかける
+
+```bash
 ./run.sh load simple 5 60   # 仮想ユーザー 5 人で 60 秒
-./run.sh stats
+```
+
+- `up` で起動したルートと同じ名前を指定します。
+- シナリオは自動で登録され、終了すると件数/秒、p95、エラー率が表示されます。同じ結果は Gangi の画面でも確認できます。
+- エラー 0 で p95 が目標内（simple 500 ms、medium 1 秒、complex 30 秒）なら合格です。ユーザー数を上げて、件数/秒が伸びなくなる点を探します。
+- `complex` は 20 MB を送るため、1 人から始めてください。
+- アプリは Pod の前提に合わせて 2 CPU / 2 GiB で動きます。
+
+## 停止
+
+```bash
 ./run.sh down
 ```
 
-- アプリ: `http://localhost:28080`（`APP_PORT` で変更できます）。Pod の前提に合わせて 2 CPU / 2 GiB で動きます。
-- 負荷は Gangi Performance Suite（`quay.io/nmushino/gangi`）でかけます。専用のコンテナを起動し、シナリオを自動で登録します。画面は `http://localhost:28090` です。
-- エラー 0 で p95 が目標内なら合格です。ユーザー数を上げて、件数/秒が伸びなくなる点を探します。
-- `complex` は 20 MB を送るため、1 人から始めてください。
+コンテナとネットワークを削除します。停止後は、上の URL は開けません。ビルドしたイメージと Gangi のデータ（ボリューム `sizing-gangi-data`）は残ります。
+
+## うまくいかないとき
+
+| 症状 | 原因と対処 |
+|---|---|
+| `http://localhost:28080` が「Whitelabel Error Page」(404) | 正常です。アプリに画面はありません。「確認」の手順を使います |
+| URL に接続できない | 起動していないか、`down` した後です。`podman ps --filter name=sizing` で確認し、「起動」を実行します |
+| `address already in use` | ポートが使用中です。`APP_PORT=38080 ./run.sh up simple` や `GANGI_PORT=38090 ./run.sh gangi` のように変えます |
+| アプリが起動しない | `podman logs sizing-app` を確認します |
+| Gangi が起動しない | `podman logs sizing-gangi` を確認します |
+| `image platform (linux/amd64) does not match` | Apple シリコンでの Gangi の警告です。エミュレーションで動くため、負荷が伸びないことがあります |
