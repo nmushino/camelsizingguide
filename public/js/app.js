@@ -14,7 +14,10 @@
       en: 'Configured ceilings (not expected usage; do not add them up)' },
     copy: { ja: 'コピー', en: 'Copy' },
     copied: { ja: 'コピーしました', en: 'Copied' },
-    copyFailed: { ja: 'コピーできません', en: 'Copy failed' }
+    copyFailed: { ja: 'コピーできません', en: 'Copy failed' },
+    fuse7: { ja: '過去データ（Fuse 7）', en: 'Past data (Fuse 7)' },
+    local: { ja: '手元の測定値（Camel 4.22 / Podman）', en: 'Local measurement (Camel 4.22 / Podman)' },
+    custom: { ja: '手入力の値', en: 'Your own figures' }
   };
 
   function el(tag, className, text) {
@@ -176,14 +179,38 @@
       node.textContent = '';
       node.parentElement.classList.remove('has-error');
     });
+    document.querySelectorAll('[data-load-error]').forEach((node) => { node.textContent = ''; });
     $('#estimateResult').hidden = true;
   };
+  const dataSelect = $('#est-data');
+  const loadInputs = document.querySelectorAll('[data-load]');
+  const currentLoad = () => {
+    if (dataSelect.value !== 'custom') return Estimate.DATASETS[dataSelect.value];
+    const load = {};
+    loadInputs.forEach((i) => { load[i.dataset.load] = i.value; });
+    return load;
+  };
+  function showData() {
+    const custom = dataSelect.value === 'custom';
+    loadInputs.forEach((i) => {
+      i.hidden = !custom;
+      const text = document.querySelector('[data-load-text="' + i.dataset.load + '"]');
+      text.hidden = custom;
+      if (!custom) text.textContent = Estimate.DATASETS[dataSelect.value][i.dataset.load].toLocaleString('en-US');
+    });
+    document.querySelectorAll('[data-data-label]').forEach((node) => { node.textContent = t(TEXT[dataSelect.value]); });
+    document.querySelectorAll('[data-source]').forEach((node) => { node.hidden = node.dataset.source !== dataSelect.value; });
+  }
   function renderEstimate() {
     clearEstimate();
     const data = {};
     estimateForm.querySelectorAll('[name]').forEach((i) => { data[i.name] = i.value; });
-    const { errors, result } = Estimate.estimate(data);
+    const { errors, result } = Estimate.estimate(data, currentLoad());
     Object.entries(errors).forEach(([field, message]) => {
+      if (field.startsWith('load_')) {
+        document.querySelector('[data-load-error="' + field.slice(5) + '"]').textContent = t(message);
+        return;
+      }
       const node = estimateForm.querySelector('[data-est-error="' + field + '"]');
       node.textContent = t(message);
       node.parentElement.classList.add('has-error');
@@ -203,7 +230,10 @@
   });
   const discardEstimate = () => { estimated = false; clearEstimate(); };
   estimateForm.addEventListener('input', discardEstimate);
-  estimateForm.addEventListener('reset', discardEstimate);
+  // The form's reset event fires before the values are restored.
+  estimateForm.addEventListener('reset', () => { discardEstimate(); setTimeout(showData); });
+  dataSelect.addEventListener('input', () => { discardEstimate(); showData(); });
+  loadInputs.forEach((i) => i.addEventListener('input', discardEstimate));
 
   const languageButtons = document.querySelectorAll('[data-set-lang]');
   function setLanguage(next) {
@@ -216,6 +246,7 @@
       b.setAttribute('aria-pressed', active);
     });
     renderFindings();
+    showData();
     if (estimated) renderEstimate();
     if (calculated) calculate();
     else $('#copy').textContent = t(TEXT.copy);

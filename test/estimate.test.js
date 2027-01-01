@@ -22,3 +22,9 @@ test('rejects invalid input', () => {
     assert.strictEqual(out.result, null);
   }
 });
+
+test('uses the chosen figures', () => {
+  const slower = estimate(base, { s: 5000, m: 5000, h: 100 }).result.year1;
+  assert.ok(slower.cores > estimate(base).result.year1.cores);
+  assert.ok(estimate(base, { s: 1, m: '', h: 1 }).errors.load_m);
+});
