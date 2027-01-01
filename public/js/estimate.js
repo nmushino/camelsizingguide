@@ -7,7 +7,6 @@
   // Transactions per core per interval.
   const DATASETS = {
     fuse7: { s: 17651, m: 9098, h: 449 }, // Fuse 7 Sizing Guide v1.0
-    local: { s: 84180, m: 10710, h: 195 }, // Camel 4.22 on a local Podman machine
     cluster: { s: 31239, m: 8768, h: 41 } // Camel 4.22 on OpenShift 4.21, average of 3 runs
   };
   const INTERVAL_SEC = 300;
