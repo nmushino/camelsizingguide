@@ -62,11 +62,11 @@
 
 - [ ] 2 章の前提を確定する
 - [ ] 複雑ルートの仕様を確定する
-- [ ] 3 ルートを Camel 4.22 で実装する
-- [ ] スタブ（応答遅延を変えられる HTTP サーバー）
+- [x] 3 ルートを Camel 4.22 で実装する（`benchmark/app`）
+- [x] スタブ（応答遅延を変えられる HTTP サーバー、`benchmark/stub`）
 - [x] 負荷生成ツール: Gangi Performance Suite（手元は `benchmark/run.sh load`）
 - [ ] 指標の収集（Micrometer と Prometheus）
-- [ ] OpenShift のプロジェクトと権限
+- [x] OpenShift のプロジェクトと権限（`benchmark/openshift`）
 
 この Mac には java、maven、camel（JBang）、podman、docker、oc、kubectl がある（動作は未確認）。
 
@@ -76,7 +76,7 @@
 
 ## 7. 測定後の反映
 
-- `public/js/estimate.js` の `LOAD` を更新する。
+- `public/js/estimate.js` の `DATASETS` を更新する。
 - 同ファイルの `INTERVAL_SEC`（300）はメモリの式でも使っている。係数の単位を変える場合は、先に 2 つを分離する。
 - 画面の「過去データ」の表とラベル、`test/estimate.test.js` の期待値を更新する。
 - 現在のメモリの式は処理時間を使っていない。実測と大きく違う場合は式の見直しを検討する。
@@ -84,3 +84,8 @@
 ## 係数の算出方法
 
 単純・中程度・複雑の各ルートで負荷を 3 回かけ、件数/秒の平均値から算出する。エラーや p95 の目標超えがある回を含む場合は採用しない。
+
+## 8. 実施状況（2027-01-01）
+
+クラスタで短縮版（各 60 秒 × 3 回）を実施し、画面の選択肢「Camel 4.22 (OpenShift)」に反映した（[設計書](design.md) 13.2）。4 章の定常 30 分、中央値、ソーク、アイドル時の記録、ディスクの実測は未実施。
+

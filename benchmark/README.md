@@ -1,4 +1,8 @@
-# 手元で試す（Podman）
+# 性能測定 / Benchmarking
+
+[日本語](#日本語) | [English](#english)
+
+## 日本語
 
 数値は動作確認と傾向の把握用です。係数の正式な測定は [テスト計画](../docs/benchmark-plan.md) の環境で行います。
 
@@ -6,7 +10,7 @@
 
 コマンドは `benchmark/` フォルダで実行します。
 
-## 起動
+### 起動
 
 ```bash
 ./run.sh build              # 初回と、app/ を変更したときだけ
@@ -21,7 +25,7 @@
 
 ルートを切り替えるときは `./run.sh up medium` のように実行し直します。
 
-## 確認
+### 確認
 
 ```bash
 ./run.sh stats                              # CPU・メモリと JVM の値
@@ -35,7 +39,7 @@ curl -H 'Content-Type: application/json' -d '{"records":[{"id":1,"name":"a","des
 curl -H 'Content-Type: application/xml' -d '<records><record><id>1</id><name>a</name><description>b</description></record></records>' http://localhost:28080/complex
 ```
 
-## 負荷をかける
+### 負荷をかける
 
 ```bash
 ./run.sh load simple 5 60   # 仮想ユーザー 5 人で 60 秒
@@ -49,7 +53,7 @@ curl -H 'Content-Type: application/xml' -d '<records><record><id>1</id><name>a</
 - `complex` は 20 MB を送るため、1 人から始めてください。
 - アプリは Pod の前提に合わせて 2 CPU / 2 GiB で動きます。
 
-## 停止
+### 停止
 
 ```bash
 ./run.sh down
@@ -57,7 +61,7 @@ curl -H 'Content-Type: application/xml' -d '<records><record><id>1</id><name>a</
 
 コンテナとネットワークを削除します。停止後は、上の URL は開けません。ビルドしたイメージと Gangi のデータ（ボリューム `sizing-gangi-data`）は残ります。
 
-## うまくいかないとき
+### うまくいかないとき
 
 | 症状 | 原因と対処 |
 |---|---|
@@ -68,7 +72,7 @@ curl -H 'Content-Type: application/xml' -d '<records><record><id>1</id><name>a</
 | Gangi が起動しない | `podman logs sizing-gangi` を確認します |
 | `image platform (linux/amd64) does not match` | Apple シリコンでの Gangi の警告です。エミュレーションで動くため、負荷が伸びないことがあります |
 
-## クラスタ（OpenShift）で測る
+### クラスタ（OpenShift）で測る
 
 `oc` でログインした状態で実行します。`camel-sizing` 名前空間を作ります。
 
@@ -81,3 +85,87 @@ curl -H 'Content-Type: application/xml' -d '<records><record><id>1</id><name>a</
 - `measure.sh` は、ユーザー数を変えて短く試したあと、最も件数が伸びたユーザー数で 60 秒を 3 回かけて平均します。手元に `python3` と `curl` が必要です。
 - `deploy.sh up <ルート>` は認証のない Route を作ります。試験が終わったら削除してください。
 - Gangi の画面は `oc -n camel-sizing port-forward deployment/gangi 28092:8089` を実行して `http://localhost:28092` を開きます。
+
+## English
+
+The figures from a local run only show that things work and how they trend. Official coefficients are measured on OpenShift (see the [test plan](../docs/benchmark-plan.md), Japanese).
+
+You need Podman (with the machine running), python3 and curl. The first build downloads container images and Maven dependencies.
+
+Run the commands in the `benchmark/` folder.
+
+### Start
+
+```bash
+./run.sh build              # first time, and after changing app/
+./run.sh up simple          # test application and delayed stub (simple / medium / complex)
+./run.sh gangi              # screen of the Gangi load tool
+```
+
+| What starts | URL | Notes |
+|---|---|---|
+| Test application | `http://localhost:28080` | No screen. Change with `APP_PORT` |
+| Gangi | `http://localhost:28090` | Run load and see results. Change with `GANGI_PORT` |
+
+To switch routes, run `up` again, for example `./run.sh up medium`.
+
+### Check
+
+```bash
+./run.sh stats                               # CPU, memory and JVM figures
+curl http://localhost:28080/actuator/health  # "status":"UP" is healthy
+curl -H 'Content-Type: application/json' -d '{"records":[{"id":1,"name":"a","description":"b"}]}' http://localhost:28080/simple
+```
+
+The last command is fine if the `records` you sent come back. Use `/medium` if you started `medium`. `complex` takes XML and returns `ok`.
+
+```bash
+curl -H 'Content-Type: application/xml' -d '<records><record><id>1</id><name>a</name><description>b</description></record></records>' http://localhost:28080/complex
+```
+
+### Apply load
+
+```bash
+./run.sh load simple 5 60   # 5 virtual users for 60 seconds
+```
+
+- Use the same name as the route started with `up`.
+- The load runs three times and the coefficient (requests per second / cores × 300) is printed from the average. Change with `RUNS` and `CORES`.
+- For an application elsewhere, set `TARGET_URL=https://<host> ./run.sh load simple 16 60`.
+- The scenario is registered automatically. Throughput, p95 and the error rate are printed and also shown on the Gangi screen.
+- A run passes with no errors and p95 within the goal (simple 500 ms, medium 1 s, complex 30 s). Raise the user count until throughput stops growing.
+- `complex` sends 20 MB, so start with 1 user.
+- The application runs with 2 CPU / 2 GiB, as the pod assumption says.
+
+### Stop
+
+```bash
+./run.sh down
+```
+
+This removes the containers and the network, so the URLs above stop working. The built image and Gangi data (volume `sizing-gangi-data`) remain.
+
+### Troubleshooting
+
+| Symptom | Cause and action |
+|---|---|
+| `http://localhost:28080` shows "Whitelabel Error Page" (404) | Expected: the application has no screen. Use the steps under "Check" |
+| Cannot connect to a URL | Not started, or stopped with `down`. Look at `podman ps --filter name=sizing` and start again |
+| `address already in use` | The port is taken. Use `APP_PORT=38080 ./run.sh up simple` or `GANGI_PORT=38090 ./run.sh gangi` |
+| The application does not start | See `podman logs sizing-app` |
+| Gangi does not start | See `podman logs sizing-gangi` |
+| `image platform (linux/amd64) does not match` | Gangi warning on Apple silicon. It runs emulated, so the load may not go as high |
+
+### Measure on a cluster (OpenShift)
+
+Log in with `oc` first. A `camel-sizing` namespace is created.
+
+```bash
+./openshift/deploy.sh build   # build the application in the cluster
+./openshift/measure.sh        # run Gangi in the cluster and measure the three routes (about 20 minutes)
+./openshift/deploy.sh down    # delete the whole namespace
+```
+
+- `measure.sh` tries increasing user counts briefly, then averages three 60 s runs at the count with the best throughput. `python3` and `curl` are needed on your machine.
+- `deploy.sh up <route>` creates a Route without authentication. Delete it when you are done.
+- For the Gangi screen, run `oc -n camel-sizing port-forward deployment/gangi 28092:8089` and open `http://localhost:28092`.
